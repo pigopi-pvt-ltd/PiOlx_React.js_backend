@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const xss = require('xss-clean');
+
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
 
@@ -28,13 +28,9 @@ const limiter = rateLimit({
 app.use('/api', limiter);
 
 // 4. Body parser, reading data from body into req.body, with 10kb limit
-// (This MUST come before xss and hpp so req.body exists)
 app.use(express.json({ limit: '10kb' }));
 
-// 5. Prevent XSS attacks (sanitizes body, query, and params)
-app.use(xss());
-
-// 6. Prevent HTTP Parameter Pollution
+// 5. Prevent HTTP Parameter Pollution
 app.use(hpp());
 
 app.use('/uploads', express.static('uploads'));
