@@ -25,7 +25,7 @@ exports.signup = async (req, res) => {
     res.json({ message: 'OTP sent to email' });
   } catch (error) {
     console.error('Signup error:', error);
-    res.status(500).json({ error: 'Failed to signup' });
+    res.status(500).json({ error: 'Failed to signup: ' + error.message });
   }
 };
 
