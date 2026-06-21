@@ -16,8 +16,8 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
-router.get('/', getItems);
-router.get('/:id', getItemById);
+router.get('/', auth, getItems);
+router.get('/:id', auth, getItemById);
 router.post('/', auth, upload.array('images', 4), createItem);
 
 module.exports = router;
