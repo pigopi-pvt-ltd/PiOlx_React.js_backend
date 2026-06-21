@@ -12,6 +12,9 @@ const paymentRoutes = require('./routes/paymentRoutes');
 
 const app = express();
 
+// Trust proxy required for Render and express-rate-limit to read X-Forwarded-For properly
+app.set('trust proxy', 1);
+
 // 1. Enable CORS (First, so it handles preflight and adds headers even on errors)
 app.use(cors());
 
