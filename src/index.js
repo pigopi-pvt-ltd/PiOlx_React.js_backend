@@ -61,13 +61,13 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.message || 'Internal Server Error' });
 });
 
-const { connectRedis } = require('./config/redis');
+// const { connectRedis } = require('./config/redis');
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   // Connect to Redis first
-  await connectRedis();
+  // await connectRedis();
 
   app.listen(PORT, (err) => {
     if (err) {
