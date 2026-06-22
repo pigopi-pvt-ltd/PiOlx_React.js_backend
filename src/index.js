@@ -3,7 +3,6 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
-const csrf = require('csurf');
 
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
@@ -49,26 +48,12 @@ app.get('/', (req, res) => {
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Pi-Olx API is healthy 🚀' });
 });
-// CSRF Protection
-const isProd = process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT != null || process.env.PORT != null;
-const csrfProtection = csrf({
-  cookie: {
-    httpOnly: true,
-    secure: true, // Always true to allow cross-origin
-    sameSite: 'none' // Always none to allow cross-origin requests from frontend
-  }
-});
-
-app.get('/api/csrf-token', csrfProtection, (req, res) => {
-  res.json({ csrfToken: req.csrfToken() });
-});
-
 const adminRoutes = require('./routes/adminRoutes');
 
-app.use('/api/auth', csrfProtection, authRoutes);
-app.use('/api/items', csrfProtection, itemRoutes);
-app.use('/api/payments', csrfProtection, paymentRoutes);
-app.use('/api/admin', csrfProtection, adminRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/items', itemRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Global Error Handler for Express 5
 app.use((err, req, res, next) => {
