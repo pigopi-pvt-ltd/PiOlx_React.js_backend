@@ -41,6 +41,14 @@ app.use(hpp());
 
 app.use('/uploads', express.static('uploads'));
 
+// Basic Routes for Health Check
+app.get('/', (req, res) => {
+  res.send('Pi-Olx API is running! 🚀');
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', message: 'Pi-Olx API is healthy 🚀' });
+});
 // CSRF Protection
 const csrfProtection = csrf({ cookie: true });
 app.use(csrfProtection);

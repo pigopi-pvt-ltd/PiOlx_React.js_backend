@@ -14,6 +14,14 @@ const poolConfig = process.env.DATABASE_URL ? {
 
 const pool = new Pool(poolConfig);
 
+pool.connect((err, client, release) => {
+  if (err) {
+    return console.error('❌ Error connecting to the database:', err.stack);
+  }
+  console.log('✅ Database connected');
+  release();
+});
+
 module.exports = {
   query: (text, params) => pool.query(text, params),
 };
