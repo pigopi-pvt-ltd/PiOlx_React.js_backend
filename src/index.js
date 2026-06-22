@@ -50,12 +50,12 @@ app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Pi-Olx API is healthy 🚀' });
 });
 // CSRF Protection
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT != null || process.env.PORT != null;
 const csrfProtection = csrf({
   cookie: {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax'
+    secure: true, // Always true to allow cross-origin
+    sameSite: 'none' // Always none to allow cross-origin requests from frontend
   }
 });
 
