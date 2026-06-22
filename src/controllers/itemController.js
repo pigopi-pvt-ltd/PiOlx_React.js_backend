@@ -83,7 +83,7 @@ exports.createItem = async (req, res, next) => {
 
     const result = await db.query(
       'INSERT INTO items (title, description, price, category, image_urls, seller_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
-      [title, description, price, category || 'Other', imageUrls, sellerId]
+      [title, description, price, category || 'Other', JSON.stringify(imageUrls), sellerId]
     );
     res.status(201).json(result.rows[0]);
   } catch (error) {
