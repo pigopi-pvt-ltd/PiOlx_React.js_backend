@@ -18,7 +18,7 @@ exports.sendOTP = async (email, otp) => {
   }
 
   try {
-    const data = await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
       to: email,
       subject: 'Pi-Olx: Your OTP for Registration',
@@ -34,7 +34,11 @@ exports.sendOTP = async (email, otp) => {
       `
     });
 
-    console.log(`✅ OTP email successfully sent to ${email} | Response ID: ${data.id}`);
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    console.log(`✅ OTP email successfully sent to ${email} | Response ID: ${data?.id}`);
   } catch (error) {
     console.error(`❌ Failed to send OTP email to ${email}. Full Error Details:`, error);
     throw new Error(`Failed to send email. Reason: ${error.message}`);
@@ -52,7 +56,7 @@ exports.sendReceipt = async (email, itemDetails, paymentId) => {
   }
 
   try {
-    const data = await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
       to: email,
       subject: `Pi-Olx: Payment Receipt for ${itemDetails.title}`,
@@ -81,7 +85,11 @@ exports.sendReceipt = async (email, itemDetails, paymentId) => {
       `
     });
 
-    console.log(`✅ Receipt email successfully sent to ${email} | Response ID: ${data.id}`);
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    console.log(`✅ Receipt email successfully sent to ${email} | Response ID: ${data?.id}`);
   } catch (error) {
     console.error(`❌ Failed to send receipt email to ${email}. Full Error Details:`, error);
   }

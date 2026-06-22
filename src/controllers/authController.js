@@ -5,7 +5,8 @@ const { OAuth2Client } = require('google-auth-library');
 const bcrypt = require('bcryptjs');
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-const { redisClient } = require('../config/redis');
+// In-memory OTP store (Fallback since Redis is removed)
+const otpStore = new Map();
 
 exports.signup = async (req, res, next) => {
   try {
@@ -21,8 +22,12 @@ exports.signup = async (req, res, next) => {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpData = JSON.stringify({ otp, data: { name, email, phone, address, password } });
 
-    // Store in Redis with an expiration of 10 minutes (600 seconds)
-    await redisClient.setEx(`otp:${email}`, 600, otpData);
+    // Store in memory with an expiration of 10 minutes (600 seconds)
+    otpStore.set(email, {
+      otp,
+      data: { name, email, phone, address, password },
+      expiresAt: Date.now() + 600 * 1000
+    });
 
     await sendOTP(email, otp);
     res.json({ message: 'OTP sent to email' });
@@ -35,13 +40,13 @@ exports.verifyOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
 
-    // Get from Redis
-    const recordStr = await redisClient.get(`otp:${email}`);
-    if (!recordStr) {
+    // Get from in-memory store
+    const record = otpStore.get(email);
+    
+    if (!record || Date.now() > record.expiresAt) {
+      if (record) otpStore.delete(email); // clean up expired
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
-
-    const record = JSON.parse(recordStr);
 
     if (record.otp !== otp) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
@@ -56,8 +61,8 @@ exports.verifyOtp = async (req, res, next) => {
       [name, email, phone, address, hashedPassword]
     );
 
-    // Delete OTP from Redis
-    await redisClient.del(`otp:${email}`);
+    // Delete OTP from memory store
+    otpStore.delete(email);
 
     const token = jwt.sign({ id: result.rows[0].id }, process.env.JWT_SECRET, { expiresIn: '1d' });
     const isProd = process.env.NODE_ENV === 'production';
