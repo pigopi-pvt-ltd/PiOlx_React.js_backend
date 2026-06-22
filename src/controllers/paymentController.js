@@ -86,9 +86,15 @@ exports.verifyPayment = async (req, res, next) => {
     // Payment successful
     await db.query("UPDATE items SET status = 'sold' WHERE id = $1", [itemId]);
     
+    // Insert into orders table
     const itemResult = await db.query('SELECT * FROM items WHERE id = $1', [itemId]);
     if (itemResult.rows.length > 0) {
-      await sendReceipt(userEmail, itemResult.rows[0], razorpay_payment_id);
+      const item = itemResult.rows[0];
+      await db.query(
+        'INSERT INTO orders (item_id, buyer_id, payment_id, amount) VALUES ($1, $2, $3, $4)',
+        [itemId, req.user.id, razorpay_payment_id || 'mock_payment', item.price]
+      );
+      await sendReceipt(userEmail, item, razorpay_payment_id);
     }
     
     res.json({ message: 'Payment verified successfully' });

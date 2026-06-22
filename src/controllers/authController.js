@@ -20,7 +20,7 @@ exports.signup = async (req, res, next) => {
     // Generate OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpData = JSON.stringify({ otp, data: { name, email, phone, address, password } });
-    
+
     // Store in Redis with an expiration of 10 minutes (600 seconds)
     await redisClient.setEx(`otp:${email}`, 600, otpData);
 
@@ -34,7 +34,7 @@ exports.signup = async (req, res, next) => {
 exports.verifyOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
-    
+
     // Get from Redis
     const recordStr = await redisClient.get(`otp:${email}`);
     if (!recordStr) {
@@ -146,7 +146,7 @@ exports.updatePhone = async (req, res, next) => {
     const { phone } = req.body;
     const userId = req.user.id;
     await db.query('UPDATE users SET phone = $1 WHERE id = $2', [phone, userId]);
-    
+
     const result = await db.query('SELECT id, name, email, phone FROM users WHERE id = $1', [userId]);
     res.json({ user: result.rows[0] });
   } catch (error) {
