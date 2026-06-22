@@ -5,9 +5,9 @@ const { OAuth2Client } = require('google-auth-library');
 const bcrypt = require('bcryptjs');
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-const otps = {}; // In-memory OTP store for simplicity, recommend Redis for prod
+const { redisClient } = require('../config/redis');
 
-exports.signup = async (req, res) => {
+exports.signup = async (req, res, next) => {
   try {
     const { name, email, phone, address, password } = req.body;
 
@@ -19,22 +19,31 @@ exports.signup = async (req, res) => {
 
     // Generate OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    otps[email] = { otp, data: { name, email, phone, address, password }, expires: Date.now() + 10 * 60 * 1000 };
+    const otpData = JSON.stringify({ otp, data: { name, email, phone, address, password } });
+
+    // Store in Redis with an expiration of 10 minutes (600 seconds)
+    await redisClient.setEx(`otp:${email}`, 600, otpData);
 
     await sendOTP(email, otp);
     res.json({ message: 'OTP sent to email' });
   } catch (error) {
-    console.error('Signup error:', error);
-    res.status(500).json({ error: 'Failed to signup: ' + error.message });
+    next(error);
   }
 };
 
-exports.verifyOtp = async (req, res) => {
+exports.verifyOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
-    const record = otps[email];
 
-    if (!record || record.otp !== otp || record.expires < Date.now()) {
+    // Get from Redis
+    const recordStr = await redisClient.get(`otp:${email}`);
+    if (!recordStr) {
+      return res.status(400).json({ error: 'Invalid or expired OTP' });
+    }
+
+    const record = JSON.parse(recordStr);
+
+    if (record.otp !== otp) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
 
@@ -43,21 +52,28 @@ exports.verifyOtp = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const result = await db.query(
-      'INSERT INTO users (name, email, phone, address, password) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email',
+      'INSERT INTO users (name, email, phone, address, password) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, phone',
       [name, email, phone, address, hashedPassword]
     );
 
-    delete otps[email];
+    // Delete OTP from Redis
+    await redisClient.del(`otp:${email}`);
 
     const token = jwt.sign({ id: result.rows[0].id }, process.env.JWT_SECRET, { expiresIn: '1d' });
-    res.json({ token, user: result.rows[0] });
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      maxAge: 24 * 60 * 60 * 1000 // 1 day
+    });
+    res.json({ user: result.rows[0] });
   } catch (error) {
-    console.error('Verify OTP error:', error);
-    res.status(500).json({ error: 'Failed to verify OTP' });
+    next(error);
   }
 };
 
-exports.googleLogin = async (req, res) => {
+exports.googleLogin = async (req, res, next) => {
   try {
     const { token } = req.body;
     const ticket = await client.verifyIdToken({
@@ -71,21 +87,27 @@ exports.googleLogin = async (req, res) => {
     if (user.rows.length === 0) {
       // Create user if not exists
       const result = await db.query(
-        'INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email',
+        'INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email, phone',
         [name, email]
       );
       user = result;
     }
 
     const jwtToken = jwt.sign({ id: user.rows[0].id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-    res.json({ token: jwtToken, user: user.rows[0] });
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie('token', jwtToken, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+    res.json({ user: user.rows[0] });
   } catch (error) {
-    console.error('Google login error:', error);
-    res.status(500).json({ error: 'Google login failed' });
+    next(error);
   }
 };
 
-exports.login = async (req, res) => {
+exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
@@ -106,22 +128,28 @@ exports.login = async (req, res) => {
     }
 
     const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, phone: user.phone } });
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+    res.json({ user: { id: user.id, name: user.name, email: user.email, phone: user.phone } });
   } catch (error) {
-    console.error('Login error:', error);
-    res.status(500).json({ error: 'Login failed' });
+    next(error);
   }
 };
 
-exports.updatePhone = async (req, res) => {
+exports.updatePhone = async (req, res, next) => {
   try {
-    const { userId, phone } = req.body;
+    const { phone } = req.body;
+    const userId = req.user.id;
     await db.query('UPDATE users SET phone = $1 WHERE id = $2', [phone, userId]);
-    
+
     const result = await db.query('SELECT id, name, email, phone FROM users WHERE id = $1', [userId]);
     res.json({ user: result.rows[0] });
   } catch (error) {
-    console.error('Update phone error:', error);
-    res.status(500).json({ error: 'Failed to update phone' });
+    next(error);
   }
 };
