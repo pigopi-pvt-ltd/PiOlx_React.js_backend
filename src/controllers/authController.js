@@ -67,7 +67,7 @@ exports.verifyOtp = async (req, res, next) => {
       sameSite: isProd ? 'none' : 'lax',
       maxAge: 24 * 60 * 60 * 1000 // 1 day
     });
-    res.json({ user: result.rows[0] });
+    res.json({ user: result.rows[0], token });
   } catch (error) {
     next(error);
   }
@@ -101,7 +101,7 @@ exports.googleLogin = async (req, res, next) => {
       sameSite: isProd ? 'none' : 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
-    res.json({ user: user.rows[0] });
+    res.json({ user: user.rows[0], token: jwtToken });
   } catch (error) {
     next(error);
   }
@@ -135,7 +135,7 @@ exports.login = async (req, res, next) => {
       sameSite: isProd ? 'none' : 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
-    res.json({ user: { id: user.id, name: user.name, email: user.email, phone: user.phone } });
+    res.json({ user: { id: user.id, name: user.name, email: user.email, phone: user.phone }, token });
   } catch (error) {
     next(error);
   }
