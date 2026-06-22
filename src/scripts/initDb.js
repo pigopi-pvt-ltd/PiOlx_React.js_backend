@@ -28,6 +28,7 @@ rl.question('Please paste your External Database URL from Render: ', async (dbUr
         phone VARCHAR(20),
         address TEXT,
         password TEXT,
+        role VARCHAR(50) DEFAULT 'user',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
@@ -41,11 +42,25 @@ rl.question('Please paste your External Database URL from Render: ', async (dbUr
         price NUMERIC(10, 2) NOT NULL,
         category VARCHAR(100),
         image_urls JSONB,
+        status VARCHAR(50) DEFAULT 'available',
         seller_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
     console.log('✅ Items table created or already exists.');
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS orders (
+        id SERIAL PRIMARY KEY,
+        buyer_id INTEGER REFERENCES users(id),
+        item_id INTEGER REFERENCES items(id),
+        amount NUMERIC(10, 2) NOT NULL,
+        payment_id VARCHAR(255),
+        status VARCHAR(50) DEFAULT 'completed',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    console.log('✅ Orders table created or already exists.');
 
     console.log('🎉 Database initialization complete! Your Render DB is ready.');
   } catch (error) {

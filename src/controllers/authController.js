@@ -52,7 +52,7 @@ exports.verifyOtp = async (req, res, next) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const result = await db.query(
-      'INSERT INTO users (name, email, phone, address, password) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, phone',
+      'INSERT INTO users (name, email, phone, address, password) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, phone, role',
       [name, email, phone, address, hashedPassword]
     );
 
@@ -87,7 +87,7 @@ exports.googleLogin = async (req, res, next) => {
     if (user.rows.length === 0) {
       // Create user if not exists
       const result = await db.query(
-        'INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email, phone',
+        'INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email, phone, role',
         [name, email]
       );
       user = result;
@@ -135,7 +135,7 @@ exports.login = async (req, res, next) => {
       sameSite: isProd ? 'none' : 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
-    res.json({ user: { id: user.id, name: user.name, email: user.email, phone: user.phone }, token });
+    res.json({ user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role }, token });
   } catch (error) {
     next(error);
   }
@@ -147,7 +147,7 @@ exports.updatePhone = async (req, res, next) => {
     const userId = req.user.id;
     await db.query('UPDATE users SET phone = $1 WHERE id = $2', [phone, userId]);
 
-    const result = await db.query('SELECT id, name, email, phone FROM users WHERE id = $1', [userId]);
+    const result = await db.query('SELECT id, name, email, phone, role FROM users WHERE id = $1', [userId]);
     res.json({ user: result.rows[0] });
   } catch (error) {
     next(error);
