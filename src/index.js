@@ -21,7 +21,7 @@ app.set('trust proxy', 1);
 app.use(cors({ origin: true, credentials: true }));
 
 // 2. Set security HTTP headers
-app.use(helmet()); 
+app.use(helmet());
 app.use(helmet.crossOriginResourcePolicy({ policy: "cross-origin" })); // Important to allow /uploads to be visible on client
 
 // 3. Rate Limiting (protects against brute-force/DoS)
@@ -51,25 +51,24 @@ app.get('/health', (req, res) => {
 });
 // CSRF Protection
 const isProd = process.env.NODE_ENV === 'production';
-const csrfProtection = csrf({ 
+const csrfProtection = csrf({
   cookie: {
     httpOnly: true,
     secure: isProd,
     sameSite: isProd ? 'none' : 'lax'
   }
 });
-app.use(csrfProtection);
 
-app.get('/api/csrf-token', (req, res) => {
+app.get('/api/csrf-token', csrfProtection, (req, res) => {
   res.json({ csrfToken: req.csrfToken() });
 });
 
 const adminRoutes = require('./routes/adminRoutes');
 
-app.use('/api/auth', authRoutes);
-app.use('/api/items', itemRoutes);
-app.use('/api/payments', paymentRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/auth', csrfProtection, authRoutes);
+app.use('/api/items', csrfProtection, itemRoutes);
+app.use('/api/payments', csrfProtection, paymentRoutes);
+app.use('/api/admin', csrfProtection, adminRoutes);
 
 // Global Error Handler for Express 5
 app.use((err, req, res, next) => {
