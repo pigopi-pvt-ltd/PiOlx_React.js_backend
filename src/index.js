@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
+const csrf = require('csurf');
 
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
@@ -16,7 +18,7 @@ const app = express();
 app.set('trust proxy', 1);
 
 // 1. Enable CORS (First, so it handles preflight and adds headers even on errors)
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 
 // 2. Set security HTTP headers
 app.use(helmet()); 
@@ -32,22 +34,46 @@ app.use('/api', limiter);
 
 // 4. Body parser, reading data from body into req.body, with 10kb limit
 app.use(express.json({ limit: '10kb' }));
+app.use(cookieParser());
 
 // 5. Prevent HTTP Parameter Pollution
 app.use(hpp());
 
 app.use('/uploads', express.static('uploads'));
 
+// CSRF Protection
+const csrfProtection = csrf({ cookie: true });
+app.use(csrfProtection);
+
+app.get('/api/csrf-token', (req, res) => {
+  res.json({ csrfToken: req.csrfToken() });
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/items', itemRoutes);
 app.use('/api/payments', paymentRoutes);
 
+// Global Error Handler for Express 5
+app.use((err, req, res, next) => {
+  console.error('Unhandled Error:', err);
+  res.status(err.status || 500).json({ error: err.message || 'Internal Server Error' });
+});
+
+const { connectRedis } = require('./config/redis');
+
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, (err) => {
-  if (err) {
-    console.error(`Failed to listen on port ${PORT}:`, err.message);
-    process.exit(1);
-  }
-  console.log(`Server running on port ${PORT}`);
-});
+const startServer = async () => {
+  // Connect to Redis first
+  await connectRedis();
+
+  app.listen(PORT, (err) => {
+    if (err) {
+      console.error(`Failed to listen on port ${PORT}:`, err.message);
+      process.exit(1);
+    }
+    console.log(`Server running on port ${PORT}`);
+  });
+};
+
+startServer();
