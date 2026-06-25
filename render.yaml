@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: pi-olx-api
+    name: Pi-Olx-Backend
     env: node
     plan: free
     buildCommand: npm install
