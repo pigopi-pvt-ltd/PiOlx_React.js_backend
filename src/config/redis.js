@@ -1,7 +1,17 @@
 const { createClient } = require('redis');
 
+let redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+
+if (redisUrl && !redisUrl.startsWith('redis://') && !redisUrl.startsWith('rediss://')) {
+    if (!redisUrl.includes(':')) {
+        redisUrl = `redis://${redisUrl}:6379`;
+    } else {
+        redisUrl = `redis://${redisUrl}`;
+    }
+}
+
 const redisClient = createClient({
-    url: process.env.REDIS_URL || 'redis://localhost:6379'
+    url: redisUrl
 });
 
 // Keep the event listener to catch stream errors after the initial connection
