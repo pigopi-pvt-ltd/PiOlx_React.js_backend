@@ -5,7 +5,7 @@ const { OAuth2Client } = require('google-auth-library');
 const bcrypt = require('bcryptjs');
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-const otpStore = new Map(); // In-memory OTP storage
+const { redisClient } = require('../config/redis');
 
 exports.signup = async (req, res, next) => {
   try {
@@ -21,8 +21,8 @@ exports.signup = async (req, res, next) => {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const data = { name, email, phone, address, pincode, city, state, password };
 
-    // Store in memory with 10 min expiration
-    otpStore.set(email, { otp, data, expires: Date.now() + 600000 });
+    // Store in Redis with 10 min expiration (600 seconds)
+    await redisClient.setEx(`otp:${email}`, 600, JSON.stringify({ otp, data }));
 
     await sendOTP(email, otp);
     res.json({ message: 'OTP sent to email' });
@@ -35,12 +35,12 @@ exports.verifyOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
 
-    // Get from Map
-    const record = otpStore.get(email);
-    if (!record || record.expires < Date.now()) {
-      otpStore.delete(email);
+    // Get from Redis
+    const recordStr = await redisClient.get(`otp:${email}`);
+    if (!recordStr) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
+    const record = JSON.parse(recordStr);
 
     if (record.otp !== otp) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
@@ -55,8 +55,8 @@ exports.verifyOtp = async (req, res, next) => {
       [name, email, phone, address, pincode, city, state, hashedPassword]
     );
 
-    // Delete OTP from Map
-    otpStore.delete(email);
+    // Delete OTP from Redis
+    await redisClient.del(`otp:${email}`);
 
     const token = jwt.sign({ id: result.rows[0].id }, process.env.JWT_SECRET, { expiresIn: '1d' });
     const isProd = process.env.NODE_ENV === 'production';
@@ -179,8 +179,8 @@ exports.forgotPassword = async (req, res, next) => {
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store in memory with 10 min expiration
-    otpStore.set(email + '_reset', { otp, expires: Date.now() + 600000 });
+    // Store in Redis with 10 min expiration
+    await redisClient.setEx(`otp:reset:${email}`, 600, JSON.stringify({ otp }));
 
     await sendOTP(email, otp);
     res.json({ message: 'OTP sent to email for password reset' });
@@ -193,11 +193,11 @@ exports.resetPassword = async (req, res, next) => {
   try {
     const { email, otp, newPassword } = req.body;
 
-    const record = otpStore.get(email + '_reset');
-    if (!record || record.expires < Date.now()) {
-      otpStore.delete(email + '_reset');
+    const recordStr = await redisClient.get(`otp:reset:${email}`);
+    if (!recordStr) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
+    const record = JSON.parse(recordStr);
 
     if (record.otp !== otp) {
       return res.status(400).json({ error: 'Invalid OTP' });
@@ -206,7 +206,7 @@ exports.resetPassword = async (req, res, next) => {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     await db.query('UPDATE users SET password = $1 WHERE email = $2', [hashedPassword, email]);
 
-    otpStore.delete(email + '_reset');
+    await redisClient.del(`otp:reset:${email}`);
     res.json({ message: 'Password reset successful' });
   } catch (error) {
     next(error);

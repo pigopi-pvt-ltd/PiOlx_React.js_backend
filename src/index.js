@@ -10,7 +10,7 @@ const hpp = require('hpp');
 const authRoutes = require('./routes/authRoutes');
 const itemRoutes = require('./routes/itemRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
-const xss = require('xss-clean');
+
 
 const app = express();
 
@@ -49,12 +49,15 @@ app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
 // Data sanitization against XSS
-app.use(xss());
+// Note: xss-clean is incompatible with Express 5.x (req.query is a getter). 
+// Rely on Zod validation and React's built-in XSS protection instead.
+// app.use(xss());
 
 // 5. Prevent HTTP Parameter Pollution
 app.use(hpp());
 
-app.use('/uploads', express.static('uploads'));
+
+
 
 // Basic Routes for Health Check
 app.get('/', (req, res) => {
@@ -77,13 +80,13 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.message || 'Internal Server Error' });
 });
 
-// const { connectRedis } = require('./config/redis');
+const { connectRedis } = require('./config/redis');
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   // Connect to Redis first
-  // await connectRedis();
+  await connectRedis();
 
   app.listen(PORT, (err) => {
     if (err) {
