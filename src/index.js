@@ -10,6 +10,7 @@ const hpp = require('hpp');
 const authRoutes = require('./routes/authRoutes');
 const itemRoutes = require('./routes/itemRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
+const xss = require('xss-clean');
 
 const app = express();
 
@@ -20,8 +21,20 @@ app.set('trust proxy', 1);
 app.use(cors({ origin: true, credentials: true }));
 
 // 2. Set security HTTP headers
-app.use(helmet());
-app.use(helmet.crossOriginResourcePolicy({ policy: "cross-origin" })); // Important to allow /uploads to be visible on client
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: true,
+    directives: {
+      "default-src": ["'self'"],
+      "script-src": ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com"],
+      "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      "font-src": ["'self'", "https://fonts.gstatic.com"],
+      "img-src": ["'self'", "data:", "https://res.cloudinary.com"],
+      "connect-src": ["'self'", "https://api.razorpay.com"]
+    }
+  },
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
 
 // 3. Rate Limiting (protects against brute-force/DoS)
 const limiter = rateLimit({
@@ -34,6 +47,9 @@ app.use('/api', limiter);
 // 4. Body parser, reading data from body into req.body, with 10kb limit
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
+
+// Data sanitization against XSS
+app.use(xss());
 
 // 5. Prevent HTTP Parameter Pollution
 app.use(hpp());

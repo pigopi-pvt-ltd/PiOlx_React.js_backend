@@ -94,3 +94,83 @@ exports.sendReceipt = async (email, itemDetails, paymentId) => {
     console.error(`❌ Failed to send receipt email to ${email}. Full Error Details:`, error);
   }
 };
+
+exports.sendNewProductNotification = async (emails, itemDetails) => {
+  if (!process.env.RESEND_API_KEY) {
+    console.log(`\n========================================`);
+    console.log(`MOCK NEW PRODUCT NOTIFICATION SENT TO: ${emails.length} users`);
+    console.log(`ITEM: ${itemDetails.title}`);
+    console.log(`========================================\n`);
+    return;
+  }
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
+      to: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev', // Sending to self
+      bcc: emails, // Use BCC to not expose emails to each other
+      subject: `Pi-Olx: New Product Listed - ${itemDetails.title}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h2 style="color: #0f172a; text-align: center;">New Product Listed!</h2>
+          <p style="color: #334155; font-size: 16px;">A new product has just been listed on Pi-Olx:</p>
+          
+          <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #3b82f6;">${itemDetails.title}</h3>
+            <p style="color: #64748b; margin-bottom: 5px;"><strong>Category:</strong> ${itemDetails.category}</p>
+            <p style="color: #64748b; margin-bottom: 5px;"><strong>Price:</strong> ₹${itemDetails.price}</p>
+            <p style="color: #64748b;">${itemDetails.description}</p>
+          </div>
+          
+          <p style="color: #64748b; font-size: 14px; text-align: center;">Check it out on Pi-Olx before it's gone!</p>
+        </div>
+      `
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    console.log(`✅ New product notification sent successfully | Response ID: ${data?.id}`);
+  } catch (error) {
+    console.error(`❌ Failed to send new product notification. Full Error Details:`, error);
+  }
+};
+
+exports.sendProductSoldNotification = async (adminEmails, itemDetails) => {
+  if (!process.env.RESEND_API_KEY) {
+    console.log(`\n========================================`);
+    console.log(`MOCK PRODUCT SOLD NOTIFICATION SENT TO ADMINS: ${adminEmails.length}`);
+    console.log(`ITEM: ${itemDetails.title}`);
+    console.log(`========================================\n`);
+    return;
+  }
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
+      to: adminEmails,
+      subject: `Pi-Olx Admin: Product Sold - ${itemDetails.title}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <h2 style="color: #ef4444; text-align: center;">Product Sold</h2>
+          <p style="color: #334155; font-size: 16px;">The following product has been marked as sold on Pi-Olx:</p>
+          
+          <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #0f172a;">${itemDetails.title}</h3>
+            <p style="color: #64748b; margin-bottom: 5px;"><strong>Product ID:</strong> ${itemDetails.id}</p>
+            <p style="color: #64748b; margin-bottom: 5px;"><strong>Price:</strong> ₹${itemDetails.price}</p>
+          </div>
+        </div>
+      `
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    console.log(`✅ Product sold notification sent to admins successfully | Response ID: ${data?.id}`);
+  } catch (error) {
+    console.error(`❌ Failed to send product sold notification to admins. Full Error Details:`, error);
+  }
+};

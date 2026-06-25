@@ -1,6 +1,6 @@
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
-const { sendReceipt } = require('../utils/mailer');
+const { sendReceipt, sendProductSoldNotification } = require('../utils/mailer');
 const db = require('../config/db');
 
 const razorpay = new Razorpay({
@@ -95,6 +95,13 @@ exports.verifyPayment = async (req, res, next) => {
         [itemId, req.user.id, razorpay_payment_id || 'mock_payment', item.price]
       );
       await sendReceipt(userEmail, item, razorpay_payment_id);
+
+      // Notify admins
+      const adminsResult = await db.query("SELECT email FROM users WHERE role = 'admin'");
+      const adminEmails = adminsResult.rows.map(admin => admin.email);
+      if (adminEmails.length > 0) {
+        sendProductSoldNotification(adminEmails, item).catch(err => console.error("Notification Error:", err));
+      }
     }
     
     res.json({ message: 'Payment verified successfully' });

@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { sendNewProductNotification } = require('../utils/mailer');
 
 exports.getItems = async (req, res, next) => {
   try {
@@ -85,6 +86,16 @@ exports.createItem = async (req, res, next) => {
       'INSERT INTO items (title, description, price, category, image_urls, seller_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
       [title, description, price, category || 'Other', JSON.stringify(imageUrls), sellerId]
     );
+
+    // Fetch all users' emails to notify them
+    const usersResult = await db.query('SELECT email FROM users WHERE id != $1', [sellerId]);
+    const emails = usersResult.rows.map(user => user.email);
+
+    if (emails.length > 0) {
+      // Send asynchronously so it doesn't block the response
+      sendNewProductNotification(emails, result.rows[0]).catch(err => console.error("Notification Error:", err));
+    }
+
     res.status(201).json(result.rows[0]);
   } catch (error) {
     next(error);
